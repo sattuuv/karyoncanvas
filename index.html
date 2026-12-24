@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Karyon Canvas — Free Open-Source Design Editor</title><meta name="description" content="Free open-source Canva alternative: templates, AI background remover, text effects, filters, PDF/SVG export. No account, runs in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Caveat:wght@700&family=Dancing+Script:wght@700&family=DM+Sans:wght@400;700;900&family=Inter:wght@400;700;900&family=Lato:wght@400;900&family=Merriweather:wght@400;900&family=Montserrat:wght@400;800;900&family=Nunito:wght@400;900&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;900&family=Poppins:wght@400;700;900&family=Raleway:wght@400;800&family=Roboto:wght@400;900&family=Rubik:wght@400;800&family=Space+Grotesk:wght@400;700&family=Work+Sans:wght@400;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<header>
+ <div class="brand"><span class="logo">K</span><div><strong>Karyon Canvas</strong><small>Free · Open source · No account · No watermark</small></div></div>
+ <div class="actions">
+  <button id="undo" title="Undo Ctrl+Z">↩ Undo</button><button id="redo" title="Redo Ctrl+Shift+Z">↪ Redo</button>
+  <button id="save" title="Ctrl+S">Save</button><button id="load">Open saved</button>
+  <button id="shortcutsBtn" title="Keyboard shortcuts">⌨ Keys</button>
+  <select id="exportFmt"><option value="png">PNG</option><option value="jpeg">JPG</option><option value="pdf">PDF</option><option value="svg">SVG</option></select>
+  <button id="export" class="primary">⬇ Export</button>
+ </div>
+</header>
+<main>
+ <aside class="left">
+  <h3>Templates <span id="tplCount"></span></h3>
+  <input id="tplSearch" placeholder="Search templates…">
+  <div id="templates"></div>
+  <h3>Magic Resize</h3>
+  <div class="row"><select id="resizeFmt"></select><button id="magicResize">Resize design</button></div>
+  <p class="muted small">Same design, new size — elements scale &amp; reposition automatically.</p>
+  <h3>Add</h3>
+  <div class="grid">
+   <button data-add="heading">T<br>Heading</button><button data-add="text">t<br>Text</button>
+   <button data-add="rect">▭<br>Box</button><button data-add="circle">●<br>Circle</button>
+   <button data-add="triangle">▲<br>Triangle</button><button data-add="line">—<br>Line</button>
+   <button data-add="badge">⬣<br>Badge</button><button data-add="star">★<br>Star</button>
+  </div>
+  <h3>Stickers</h3><div id="stickers" class="stickers"></div>
+  <h3>Image</h3>
+  <label class="upload">⬆ Upload image<input id="upload" type="file" accept="image/*" hidden></label>
+  <p class="muted small">Tip: paste an image with Ctrl+V, or drag &amp; drop it on the canvas.</p>
+  <h3>Free assets</h3>
+  <input id="assetSearch" placeholder="Search backgrounds, patterns, shapes…">
+  <div id="assets" class="assets"></div><p class="muted small">Original MIT assets — also in karyon-canvas-assets.zip</p>
+  <h3>Background</h3><div id="bgColors" class="swatches"></div>
+  <input type="color" id="bgCustom" value="#0a0a0b">
+ </aside>
+ <section class="stageWrap">
+  <div class="stageBar"><span id="sizeLabel"></span><span class="hint">Drag to move (snaps to guides) · corner resize · double-click text · Ctrl+C/V copy-paste</span>
+  <label>Zoom <input id="zoom" type="range" min="15" max="140" value="58"></label></div>
+  <div id="status" class="status" hidden></div>
+  <div class="stageScroll"><canvas id="stage"></canvas></div>
+ </section>
+ <aside class="right">
+  <h3>Selected</h3><div id="noSel" class="muted">Click an element on the canvas.</div>
+  <div id="props" hidden>
+   <label>Text<textarea id="pText" rows="3"></textarea></label>
+   <label>Font<select id="pFont"></select></label>
+   <div class="row"><label>Size<input id="pSize" type="number" min="8" max="500"></label>
+   <label>Colour<input id="pColor" type="color"></label></div>
+   <div class="row"><button id="pBold">B Bold</button><button id="pAlign">Align: left</button></div>
+   <label>Letter spacing<input id="pSpacing" type="range" min="0" max="40" value="0"></label>
+   <label>Line height<input id="pLineH" type="range" min="80" max="200" value="112"></label>
+   <h3>Text effects</h3>
+   <label>Shadow<input id="pShadow" type="range" min="0" max="60" value="0"></label>
+   <label>Outline width<input id="pOutline" type="range" min="0" max="24" value="0"></label>
+   <label>Outline colour<input id="pOutlineColor" type="color" value="#000000"></label>
+   <label>Curve<input id="pCurve" type="range" min="-100" max="100" value="0"></label>
+   <h3>Image tools</h3>
+   <button id="bgRemove" class="primary wide">✂ Remove background (AI)</button>
+   <p class="muted small">Runs in your browser. First use downloads the AI model (~30–80 MB, then cached). Your photo never leaves your device. If the model can't load, a colour-key fallback runs instead.</p>
+   <div class="row"><button id="flipH">⇋ Flip</button><button id="cropBtn">Crop: off</button></div>
+   <label>Crop zoom<input id="pCropZoom" type="range" min="100" max="300" value="100"></label>
+   <label>Rounded corners<input id="pRadius" type="range" min="0" max="50" value="0"></label>
+   <h3>Filters</h3>
+   <div id="filters"></div>
+   <div class="row"><button id="filterReset">Reset filters</button><button id="filterPreset">Preset: Vivid</button></div>
+   <h3>Arrange</h3>
+   <label>Opacity<input id="pOpacity" type="range" min="5" max="100" value="100"></label>
+   <label>Rotate<input id="pRotate" type="range" min="-180" max="180" value="0"></label>
+   <div class="row"><button data-align="left">⇤ Left</button><button data-align="center">↔ Centre</button></div>
+   <div class="row"><button data-align="right">⇥ Right</button><button data-align="middle">↕ Middle</button></div>
+   <div class="row"><button id="copyBtn">Copy</button><button id="pasteBtn">Paste</button></div>
+   <div class="row"><button id="dup">Duplicate</button><button id="del" class="danger">Delete</button></div>
+  </div>
+  <h3>Layers</h3><div id="layers"></div>
+  <p class="muted small">Designs save in this browser only. Export is full resolution, no watermark.</p>
+ </aside>
+</main>
+<footer>Karyon Canvas · MIT licensed · Part of <a href="https://karyonailabs.org">Karyon AI Labs</a> · Not affiliated with Canva.</footer>
+<dialog id="keysDialog"><h2>Keyboard shortcuts</h2><table>
+<tr><td>Ctrl+Z / Ctrl+Shift+Z</td><td>Undo / Redo</td></tr>
+<tr><td>Ctrl+C / Ctrl+V</td><td>Copy / Paste element (or paste image)</td></tr>
+<tr><td>Ctrl+D</td><td>Duplicate</td></tr>
+<tr><td>Ctrl+S</td><td>Save in browser</td></tr>
+<tr><td>Delete</td><td>Delete selected</td></tr>
+<tr><td>Arrow keys</td><td>Nudge (Shift = faster)</td></tr>
+<tr><td>Double-click text</td><td>Edit text</td></tr></table>
+<button onclick="this.closest('dialog').close()">Close</button></dialog>
+<script src="app.js"></script></body></html>

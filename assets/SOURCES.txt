@@ -1,0 +1,7 @@
+All assets in this folder were generated programmatically for Karyon Canvas
+(gradients/patterns/shapes). No third-party photos, stock, or Canva assets.
+Licence: MIT - free to use, modify and redistribute.
+34 assets: 16 gradient backgrounds, 7 transparent patterns, 11 transparent
+shapes/frames. In this repo they are SVG (used by the app); PNG versions are
+in the separate karyon-canvas-assets.zip.
+Emoji stickers in the app are rendered by the user's OS, not bundled.
