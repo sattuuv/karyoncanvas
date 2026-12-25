@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Karyon Canvas — Free Open-Source Design Editor</title><meta name="description" content="Free open-source Canva alternative: templates, AI background remover, text effects, filters, PDF/SVG export. No account, runs in your browser.">
+<title>Karyon Canvas — Free Open-Source Design Editor</title><meta name="description" content="Free open-source Canva alternative: templates, AI background remover, Magic Resize, PDF tools (merge, split, rotate, images to PDF), PDF/SVG export. No account, runs in your browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Caveat:wght@700&family=Dancing+Script:wght@700&family=DM+Sans:wght@400;700;900&family=Inter:wght@400;700;900&family=Lato:wght@400;900&family=Merriweather:wght@400;900&family=Montserrat:wght@400;800;900&family=Nunito:wght@400;900&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;900&family=Poppins:wght@400;700;900&family=Raleway:wght@400;800&family=Roboto:wght@400;900&family=Rubik:wght@400;800&family=Space+Grotesk:wght@400;700&family=Work+Sans:wght@400;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"></head><body>
 <header>
@@ -7,7 +7,7 @@
  <div class="actions">
   <button id="undo" title="Undo Ctrl+Z">↩ Undo</button><button id="redo" title="Redo Ctrl+Shift+Z">↪ Redo</button>
   <button id="save" title="Ctrl+S">Save</button><button id="load">Open saved</button>
-  <button id="shortcutsBtn" title="Keyboard shortcuts">⌨ Keys</button>
+  <button id="shortcutsBtn" title="Keyboard shortcuts">⌨ Keys</button><button id="pdfToolsBtn" class="pdf-open" title="Merge, split, rotate PDFs">▤ PDF Tools</button>
   <select id="exportFmt"><option value="png">PNG</option><option value="jpeg">JPG</option><option value="pdf">PDF</option><option value="svg">SVG</option></select>
   <button id="export" class="primary">⬇ Export</button>
  </div>
@@ -79,6 +79,37 @@
   <p class="muted small">Designs save in this browser only. Export is full resolution, no watermark.</p>
  </aside>
 </main>
+
+<section id="pdfPanel" class="pdf-panel" hidden aria-label="PDF tools">
+ <div class="pdf-head"><div><strong>PDF Tools</strong><small>Merge · Split · Rotate · Images → PDF · Design → PDF — 100% in your browser, files never upload.</small></div>
+ <button id="pdfClose" aria-label="Close PDF tools">✕ Close</button></div>
+ <nav class="pdf-tabs" id="pdfTabs"></nav>
+ <div class="pdf-body">
+  <section class="pdf-card" data-pdf="merge"><h4>Merge PDFs</h4><p class="muted small">Add 2+ PDFs, reorder with ↑ ↓, merge in that order.</p>
+   <label class="upload">Drop PDFs here or click<input id="pdfMergeInput" type="file" accept="application/pdf" multiple hidden></label>
+   <div id="pdfMergeList"></div><button class="primary wide" id="pdfDoMerge">Merge &amp; download</button></section>
+  <section class="pdf-card" data-pdf="split" hidden><h4>Split / extract pages</h4><p class="muted small">Extract a range like 1-3, 5 — or split every page into a ZIP.</p>
+   <label class="upload">Drop one PDF or click<input id="pdfSplitInput" type="file" accept="application/pdf" hidden></label>
+   <div id="pdfSplitInfo"></div><label>Page range<input id="pdfSplitRange" placeholder="1-3, 5"></label>
+   <div class="row"><button class="primary" id="pdfDoExtract">Extract range</button><button id="pdfDoSplitAll">Split every page (ZIP)</button></div></section>
+  <section class="pdf-card" data-pdf="rotate" hidden><h4>Rotate pages</h4><p class="muted small">Rotate all pages or only a range.</p>
+   <label class="upload">Drop one PDF or click<input id="pdfRotateInput" type="file" accept="application/pdf" hidden></label>
+   <div id="pdfRotateInfo"></div>
+   <div class="row"><label>Rotate by<select id="pdfRotateDeg"><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">270° clockwise</option></select></label>
+   <label>Pages (blank = all)<input id="pdfRotateRange" placeholder="1, 3-4"></label></div>
+   <button class="primary wide" id="pdfDoRotate">Rotate &amp; download</button></section>
+  <section class="pdf-card" data-pdf="images" hidden><h4>Images → PDF</h4><p class="muted small">JPG/PNG, one image per page, in listed order.</p>
+   <label class="upload">Drop images or click<input id="pdfImagesInput" type="file" accept="image/png,image/jpeg" multiple hidden></label>
+   <div id="pdfImagesList"></div>
+   <div class="row"><label>Page size<select id="pdfImgPage"><option value="a4">A4</option><option value="letter">Letter</option><option value="fit">Fit image</option></select></label>
+   <label>Margin (pt)<input id="pdfImgMargin" type="number" value="36" min="0" max="200"></label></div>
+   <button class="primary wide" id="pdfDoImages">Create PDF</button></section>
+  <section class="pdf-card" data-pdf="design" hidden><h4>Design → PDF</h4><p class="muted small">Export the current Canvas design as a full-resolution PDF, no watermark. Tip: use Magic Resize to A4 first for print.</p>
+   <button class="primary wide" id="pdfDoDesign">⬇ Export current design to PDF</button></section>
+  <p id="pdfStatus" role="status" class="pdf-status"></p>
+  <p class="muted small">Powered by pdf-lib (MIT), loaded from CDN on first use. Encrypted PDFs may not open. No compression claim — images inside PDFs are not recompressed.</p>
+ </div>
+</section>
 <footer>Karyon Canvas · MIT licensed · Part of <a href="https://karyonailabs.org">Karyon AI Labs</a> · Not affiliated with Canva.</footer>
 <dialog id="keysDialog"><h2>Keyboard shortcuts</h2><table>
 <tr><td>Ctrl+Z / Ctrl+Shift+Z</td><td>Undo / Redo</td></tr>
@@ -89,4 +120,4 @@
 <tr><td>Arrow keys</td><td>Nudge (Shift = faster)</td></tr>
 <tr><td>Double-click text</td><td>Edit text</td></tr></table>
 <button onclick="this.closest('dialog').close()">Close</button></dialog>
-<script src="app.js"></script></body></html>
+<script src="app.js"></script><script src="pdf-tools.js"></script></body></html>

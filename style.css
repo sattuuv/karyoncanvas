@@ -27,3 +27,40 @@ footer{padding:10px 16px;color:#777;border-top:1px solid #26262a;font-size:13px}
 dialog td{padding:6px 14px 6px 0}dialog td:first-child{font-weight:700;white-space:nowrap}
 .tplCat{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#777;margin:12px 0 4px}
 input[type=range]{accent-color:#fff;padding:0}
+
+/* --- 2026-12-25 polish: motion, focus, panel depth (B/W night-light friendly) --- */
+:root{--line:#26262a;--panel:#101012;--panel2:#151517;--muted:#9a9a9a;--ease:cubic-bezier(.22,.8,.3,1)}
+html{scroll-behavior:smooth}body{line-height:1.45}
+header{position:sticky;top:0;z-index:20;backdrop-filter:blur(10px);background:#101012e8;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+button,select,input,textarea,.upload,.layer,.tpl{transition:border-color .18s var(--ease),background .18s var(--ease),transform .18s var(--ease),box-shadow .18s var(--ease)}
+button:hover,.upload:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+button:active{transform:translateY(0)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.primary:hover{background:#e8e8e8}
+aside{scrollbar-width:thin;scrollbar-color:#3a3a40 transparent}
+aside::-webkit-scrollbar{width:8px}aside::-webkit-scrollbar-thumb{background:#2c2c31;border-radius:8px}
+h3{padding-bottom:6px;border-bottom:1px solid var(--line)}
+.tpl:hover,.layer:hover{background:#1b1b1f}
+.grid button:hover,.assets button:hover{border-color:#aaa}
+.assets button:hover img{transform:scale(1.06)}.assets img{transition:transform .25s var(--ease)}
+.stageScroll{background:radial-gradient(900px 500px at 50% 0%,#17171b,#050506 65%)}
+canvas#stage{border-radius:6px}
+.status{animation:fadeSlide .25s var(--ease)}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+/* PDF Tools panel */
+.pdf-open{border-color:#555;font-weight:700}
+.pdf-panel{border-top:1px solid var(--line);background:linear-gradient(180deg,#111114,#0a0a0b);padding:22px 18px 28px;animation:fadeSlide .3s var(--ease)}
+.pdf-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;max-width:980px;margin:0 auto 14px;flex-wrap:wrap}
+.pdf-head strong{font-size:22px;letter-spacing:.01em}.pdf-head small{display:block;color:var(--muted);margin-top:4px;line-height:1.5}
+.pdf-tabs{display:flex;gap:8px;flex-wrap:wrap;max-width:980px;margin:0 auto 14px}
+.pdf-tabs button{border-radius:999px;padding:9px 16px;font-weight:700}
+.pdf-tabs button.on{background:#fff;color:#000;border-color:#fff}
+.pdf-body{max-width:980px;margin:0 auto}
+.pdf-card{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.pdf-card h4{margin:0 0 6px;font-size:18px}
+.pdf-card .upload{margin:12px 0}.pdf-card .upload.over{border-color:#fff;background:#1e1e22}
+.pdf-card .primary{margin-top:14px;padding:12px}
+.pdf-file{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid #2b2b30;background:#101012;border-radius:11px;padding:10px 12px;margin:8px 0;font-size:14px;word-break:break-all}
+.pdf-acts{display:flex;gap:6px;flex:none}.pdf-acts button{padding:5px 10px}
+.pdf-status{min-height:22px;color:#e8e8e8;font-size:14px}

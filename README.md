@@ -18,6 +18,7 @@ Free, open-source design editor (Canva alternative) by Karyon AI Labs. Runs full
 - **Keyboard shortcuts** — undo/redo, duplicate (Ctrl+D), save (Ctrl+S), delete, arrow-key nudge (Shift = faster). Full list in the ⌨ Keys dialog.
 - **Save** — design saved in browser localStorage.
 - **Export** — full-resolution PNG, JPG, PDF and SVG, no watermark.
+- **PDF Tools panel** (header → ▤ PDF Tools) — merge PDFs (reorder ↑↓), split/extract page ranges or split every page to ZIP, rotate pages (all or a range), images (JPG/PNG) → PDF (A4/Letter/fit + margin), and export the current design to PDF. Powered by pdf-lib + JSZip loaded from CDN on first use; files never leave the device. Encrypted PDFs may not open; no compression claim (images inside PDFs are not recompressed).
 
 ## Run locally
 Open `index.html`, or serve the folder: `python3 -m http.server` then visit localhost.
