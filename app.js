@@ -271,6 +271,7 @@ function exportSVG(){const x=esc;
   if(e.type==='rect'||e.type==='badge')return`<g ${tr}><rect width="${e.w}" height="${e.h}" rx="${e.type==='badge'?e.h/2:14}" fill="${e.color}"/>${e.type==='badge'?`<text x="${e.w/2}" y="${e.h/2}" font-family="Inter,Arial" font-weight="800" font-size="${Math.min(40,e.h*.48)}" fill="${lum(e.color)>.6?'#000':'#fff'}" text-anchor="middle" dominant-baseline="middle">${x(e.text)}</text>`:''}</g>`;
   if(e.type==='circle')return`<ellipse ${tr} cx="${e.w/2}" cy="${e.h/2}" rx="${e.w/2}" ry="${e.h/2}" fill="${e.color}"/>`;
   if(e.type==='triangle')return`<polygon ${tr} points="${e.w/2},0 ${e.w},${e.h} 0,${e.h}" fill="${e.color}"/>`;
+  if(e.type==='star'){const pts=Array.from({length:10},(_,i)=>{const r=i%2?e.w*.22:e.w*.5,a=-Math.PI/2+i*Math.PI/5;return(e.w/2+Math.cos(a)*r)+','+(e.h/2+Math.sin(a)*r)}).join(' ');return`<polygon ${tr} points="${pts}" fill="${e.color}"/>`}
   if(e.type==='line')return`<rect ${tr} y="${e.h/2-4}" width="${e.w}" height="8" fill="${e.color}"/>`;
   if(e.type==='image'&&e.src)return`<image ${tr} href="${e.src}" width="${e.w}" height="${e.h}" preserveAspectRatio="none"/>`;
   const lines=e.text.split('\n'),anchor=e.align==='center'?'middle':e.align==='right'?'end':'start',tx=e.align==='center'?e.w/2:e.align==='right'?e.w:0;

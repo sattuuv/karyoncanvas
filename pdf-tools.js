@@ -10,7 +10,8 @@ function loadScript(src){return new Promise((res,rej)=>{const s=document.createE
 function ensureLibs(){if(window.PDFLib&&window.JSZip)return Promise.resolve();
  if(!libsPromise)libsPromise=Promise.all([
   window.PDFLib?Promise.resolve():loadScript("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"),
-  window.JSZip?Promise.resolve():loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js")]);
+  window.JSZip?Promise.resolve():loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js")])
+  .catch(e=>{libsPromise=null;throw e}); /* a failed CDN load must not poison every retry */
  return libsPromise}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(2)+" MB";
