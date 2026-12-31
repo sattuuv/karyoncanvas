@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id),stage=$('stage'),ctx=stage.getContext('2d');
-let W=1080,H=1080,bg='#0a0a0b',els=[],sel=null,uid=1,zoom=.58,hist=[],future=[],guides=[],clipboard=null;
+let W=1080,H=1080,bg='#0a0a0b',els=[],sel=null,uid=1,zoom=.58,hist=[],future=[],guides=[],clipboard=null,editArmed=false;
 const COLORS=['#0a0a0b','#ffffff','#f4f1ea','#1c1c1f','#3b3b40','#c8102e','#0a0f2e','#14532d','#f59e0b','#2563eb','#7c3aed','#ec4899','#84cc16','#06b6d4','#f97316','#fef3c7'];
 const FONTS=['Inter','Poppins','Montserrat','Bebas Neue','Anton','Archivo Black','Oswald','Playfair Display','Merriweather','DM Sans','Space Grotesk','Roboto','Lato','Raleway','Rubik','Nunito','Work Sans','Dancing Script','Pacifico','Caveat','Georgia','Impact','Courier New','Verdana'];
 const FORMATS=[['Instagram Post',1080,1080],['Instagram Portrait',1080,1350],['Instagram Story / Reel',1080,1920],['YouTube Thumbnail',1280,720],['YouTube Banner',2560,1440],['Facebook Post',1200,630],['X / Twitter Post',1600,900],['LinkedIn Post',1200,627],['Pinterest Pin',1000,1500],['A4 Poster',1240,1754],['Presentation 16:9',1920,1080],['Logo Square',1000,1000]];
@@ -38,7 +38,23 @@ T('Blank','Blank Wide',1920,1080,'#ffffff',[]),
 function mk(type,text,x,y,w,h,color){return{id:uid++,type,text:text||'',x,y,w,h,color:color||'#ffffff',font:'Inter',size:type==='heading'?110:type==='emoji'?180:44,bold:type==='heading'||type==='badge',align:'left',opacity:1,rot:0,src:null,spacing:0,lineH:1.12,shadow:0,outline:0,outlineColor:'#000000',curve:0,radius:0,flip:false,cropZoom:1,filters:{...FDEF}}}
 function snapshot(){hist.push(JSON.stringify({W,H,bg,els:els.map(strip)}));if(hist.length>80)hist.shift();future=[]}
 function strip(e){const{_img,...r}=e;return r}
-function restore(s){const d=JSON.parse(s);W=d.W;H=d.H;bg=d.bg;els=d.els.map(e=>({...mk(e.type),...e,filters:{...FDEF,...(e.filters||{})}}));sel=null;uid=Math.max(1,...els.map(e=>e.id+1));els.forEach(loadImg);sync();draw()}
+const TYPES=['heading','text','rect','circle','triangle','star','line','badge','emoji','image'];
+const num=(v,d,lo,hi)=>{v=Number(v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
+function restore(s,undoable){const d=JSON.parse(s); /* throws before any state changes on corrupt saves */
+ if(!d||typeof d!=='object'||!Array.isArray(d.els))throw new Error('bad design');
+ const nW=num(d.W,1080,50,10000),nH=num(d.H,1080,50,10000),nBg=typeof d.bg==='string'?d.bg:'#0a0a0b';
+ let nextId=1;const seen=new Set();
+ const nEls=d.els.map(raw=>{const e=(raw&&typeof raw==='object')?raw:{};
+  const base=mk(TYPES.includes(e.type)?e.type:'text');
+  const el={...base,...e,type:base.type,text:typeof e.text==='string'?e.text:'',
+   x:num(e.x,0,-10000,10000),y:num(e.y,0,-10000,10000),w:num(e.w,base.w,1,10000),h:num(e.h,base.h,1,10000),
+   size:num(e.size,base.size,1,1000),opacity:num(e.opacity,1,0,1),rot:num(e.rot,0,-360,360),
+   color:typeof e.color==='string'?e.color:'#ffffff',src:typeof e.src==='string'?e.src:null,
+   filters:{...FDEF,...(e.filters&&typeof e.filters==='object'?e.filters:{})}};
+  el.id=(Number.isFinite(e.id)&&e.id>0&&!seen.has(e.id))?e.id:nextId;seen.add(el.id);nextId=Math.max(nextId,el.id+1);
+  delete el._img;return el});
+ if(undoable)snapshot(); /* loading a saved design must itself be undoable */
+ W=nW;H=nH;bg=nBg;els=nEls;sel=null;uid=nextId;els.forEach(loadImg);sync();draw();return true}
 function loadImg(e){if(e.type==='image'&&e.src&&!e._img){e._img=new Image();e._img.crossOrigin='anonymous';e._img.onload=draw;e._img.src=e.src}}
 function applyTpl(t){snapshot();W=t.w;H=t.h;bg=t.bg;els=t.els.map(a=>mk(...a));sel=null;sync();draw()}
 function fit(){stage.width=W;stage.height=H;stage.style.width=(W*zoom)+'px';stage.style.height=(H*zoom)+'px';$('sizeLabel').textContent=W+' × '+H+' px'}
@@ -90,8 +106,9 @@ function draw(){fit();ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);els.forEach(e=>draw
  ctx.save();ctx.strokeStyle='#ff2d78';ctx.lineWidth=2/zoom;ctx.setLineDash([8/zoom,6/zoom]);
  guides.forEach(g=>{ctx.beginPath();if(g.x!==undefined){ctx.moveTo(g.x,0);ctx.lineTo(g.x,H)}else{ctx.moveTo(0,g.y);ctx.lineTo(W,g.y)}ctx.stroke()});ctx.restore();
  if(sel){ctx.save();ctx.strokeStyle='#fff';ctx.lineWidth=3/zoom;ctx.setLineDash([10/zoom,7/zoom]);
-  ctx.strokeRect(sel.x,sel.y,sel.w,sel.h);ctx.setLineDash([]);ctx.fillStyle='#fff';
-  ctx.fillRect(sel.x+sel.w-14/zoom,sel.y+sel.h-14/zoom,28/zoom,28/zoom);ctx.restore()}
+  ctx.translate(sel.x+sel.w/2,sel.y+sel.h/2);ctx.rotate(sel.rot*Math.PI/180);
+  ctx.strokeRect(-sel.w/2,-sel.h/2,sel.w,sel.h);ctx.setLineDash([]);ctx.fillStyle='#fff';
+  ctx.fillRect(sel.w/2-14/zoom,sel.h/2-14/zoom,28/zoom,28/zoom);ctx.restore()}
  renderLayers();syncProps()}
 function renderLayers(){$('layers').innerHTML=[...els].reverse().map(e=>
  `<div class="layer ${e===sel?'sel':''}" data-id="${e.id}"><span>${icon(e)} ${esc(label(e))}</span><span><button data-up="${e.id}">↑</button><button data-down="${e.id}">↓</button></span></div>`).join('')||'<p class="muted">No elements yet.</p>';
@@ -102,13 +119,14 @@ function renderLayers(){$('layers').innerHTML=[...els].reverse().map(e=>
 const icon=e=>({heading:'T',text:'t',rect:'▭',circle:'●',triangle:'▲',star:'★',line:'—',badge:'⬣',emoji:'★',image:'🖼'}[e.type]||'•');
 const label=e=>e.text?e.text.split('\n')[0]:e.type;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function setVal(id,v){const n=$(id);if(n&&document.activeElement!==n)n.value=v}
 function syncProps(){const e=sel;$('noSel').hidden=!!e;$('props').hidden=!e;if(!e)return;
- $('pText').value=e.text;$('pFont').value=e.font;$('pSize').value=e.size;$('pColor').value=e.color;
- $('pOpacity').value=e.opacity*100;$('pRotate').value=e.rot;$('pAlign').textContent='Align: '+e.align;
- $('pSpacing').value=e.spacing||0;$('pLineH').value=(e.lineH||1.12)*100;
- $('pShadow').value=e.shadow||0;$('pOutline').value=e.outline||0;$('pOutlineColor').value=e.outlineColor||'#000000';
- $('pCurve').value=e.curve||0;$('pRadius').value=e.radius||0;$('pCropZoom').value=(e.cropZoom||1)*100;
- FILTERS.forEach(([k])=>{const n=$('f_'+k);if(n)n.value=(e.filters||FDEF)[k]})}
+ setVal('pText',e.text);setVal('pFont',e.font);setVal('pSize',e.size);setVal('pColor',e.color);
+ setVal('pOpacity',e.opacity*100);setVal('pRotate',e.rot);$('pAlign').textContent='Align: '+e.align;
+ setVal('pSpacing',e.spacing||0);setVal('pLineH',(e.lineH||1.12)*100);
+ setVal('pShadow',e.shadow||0);setVal('pOutline',e.outline||0);setVal('pOutlineColor',e.outlineColor||'#000000');
+ setVal('pCurve',e.curve||0);setVal('pRadius',e.radius||0);setVal('pCropZoom',(e.cropZoom||1)*100);
+ FILTERS.forEach(([k])=>{const n=$('f_'+k);if(n&&document.activeElement!==n)n.value=(e.filters||FDEF)[k]})}
 function sync(){$('bgCustom').value=bg}
 function status(msg){const s=$('status');if(!msg){s.hidden=true;return}s.hidden=false;s.textContent=msg}
 function add(type,text){snapshot();const c=lum(bg)>.6?'#0a0a0b':'#ffffff';
@@ -127,13 +145,21 @@ function snap(e){guides=[];const tol=14/zoom;
  els.forEach(o=>{if(o!==e){xs.push(o.x,o.x+o.w/2,o.x+o.w);ys.push(o.y,o.y+o.h/2,o.y+o.h)}});
  [[e.x,'x',0],[e.x+e.w/2,'x',e.w/2],[e.x+e.w,'x',e.w]].forEach(([v,ax,off])=>{const t=xs.find(t=>Math.abs(t-v)<tol);if(t!==undefined){e.x=t-off;guides.push({x:t})}});
  [[e.y,'y',0],[e.y+e.h/2,'y',e.h/2],[e.y+e.h,'y',e.h]].forEach(([v,ax,off])=>{const t=ys.find(t=>Math.abs(t-v)<tol);if(t!==undefined){e.y=t-off;guides.push({y:t})}})}
+function localPt(e,p){const dx=p.x-(e.x+e.w/2),dy=p.y-(e.y+e.h/2),a=-e.rot*Math.PI/180;
+ return{x:dx*Math.cos(a)-dy*Math.sin(a),y:dx*Math.sin(a)+dy*Math.cos(a)}}
 stage.addEventListener('pointerdown',ev=>{const p=pos(ev);
- if(sel&&Math.abs(p.x-(sel.x+sel.w))<36/zoom&&Math.abs(p.y-(sel.y+sel.h))<36/zoom){snapshot();drag={mode:'resize',e:sel};return}
- const hit=[...els].reverse().find(e=>p.x>=e.x&&p.x<=e.x+e.w&&p.y>=e.y&&p.y<=e.y+e.h);
- sel=hit||null;if(hit){snapshot();drag={mode:'move',e:hit,dx:p.x-hit.x,dy:p.y-hit.y}}draw()});
+ if(sel){const lp=localPt(sel,p);
+  if(Math.abs(lp.x-sel.w/2)<36/zoom&&Math.abs(lp.y-sel.h/2)<36/zoom){drag={mode:'resize',e:sel,snapped:false};return}}
+ const hit=[...els].reverse().find(e=>{const lp=localPt(e,p);return Math.abs(lp.x)<=e.w/2&&Math.abs(lp.y)<=e.h/2});
+ sel=hit||null;if(hit)drag={mode:'move',e:hit,dx:p.x-hit.x,dy:p.y-hit.y,snapped:false};draw()});
 stage.addEventListener('pointermove',ev=>{if(!drag)return;const p=pos(ev),e=drag.e;
- if(drag.mode==='move'){e.x=p.x-drag.dx;e.y=p.y-drag.dy;snap(e)}
- else{e.w=Math.max(30,p.x-e.x);e.h=Math.max(24,p.y-e.y);if(e.type==='emoji')e.size=e.w*.85}
+ /* snapshot lazily on first real change: a selection click must not eat history or clear redo */
+ if(drag.mode==='move'){const nx=p.x-drag.dx,ny=p.y-drag.dy;
+  if(!drag.snapped&&(nx!==e.x||ny!==e.y)){snapshot();drag.snapped=true}
+  e.x=nx;e.y=ny;snap(e)}
+ else{const lp=localPt(e,p),nw=Math.max(30,lp.x+e.w/2),nh=Math.max(24,lp.y+e.h/2);
+  if(!drag.snapped&&(nw!==e.w||nh!==e.h)){snapshot();drag.snapped=true}
+  e.w=nw;e.h=nh;if(e.type==='emoji')e.size=e.w*.85}
  draw()});
 addEventListener('pointerup',()=>{drag=null;guides=[];draw()});
 stage.addEventListener('dblclick',()=>{if(sel&&(sel.type==='text'||sel.type==='heading'||sel.type==='badge')){const t=prompt('Edit text',sel.text);if(t!==null){snapshot();sel.text=t;draw()}}});
@@ -153,11 +179,11 @@ $('stickers').innerHTML=['🔥','⭐','❤️','👍','🎉','💡','🚀','✅'
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>add('emoji',b.dataset.s));
 $('bgColors').innerHTML=COLORS.map(c=>`<button data-c="${c}" style="background:${c}" title="${c}"></button>`).join('');
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{snapshot();bg=b.dataset.c;sync();draw()});
-$('bgCustom').oninput=e=>{bg=e.target.value;draw()};
+$('bgCustom').oninput=e=>{armSnapshot();bg=e.target.value;draw()};
 /* fonts + filters UI */
 $('pFont').innerHTML=FONTS.map(f=>`<option value="${f}" style="font-family:'${f}'">${f}</option>`).join('');
 $('filters').innerHTML=FILTERS.map(([k,label,min,max])=>`<label>${label}<input id="f_${k}" type="range" min="${min}" max="${max}" value="${FDEF[k]}"></label>`).join('');
-FILTERS.forEach(([k])=>$('f_'+k).addEventListener('input',e=>{if(sel){sel.filters=sel.filters||{...FDEF};sel.filters[k]=+e.target.value;draw()}}));
+FILTERS.forEach(([k])=>$('f_'+k).addEventListener('input',e=>{if(sel){armSnapshot();sel.filters=sel.filters||{...FDEF};sel.filters[k]=+e.target.value;draw()}}));
 $('filterReset').onclick=()=>{if(sel){snapshot();sel.filters={...FDEF};draw()}};
 let presetI=0;const PRESETS=[['Vivid',{brightness:105,contrast:115,saturate:160,grayscale:0,sepia:0,hue:0,blur:0}],['Mono',{brightness:100,contrast:120,saturate:0,grayscale:100,sepia:0,hue:0,blur:0}],['Warm',{brightness:105,contrast:105,saturate:130,grayscale:0,sepia:35,hue:0,blur:0}],['Cool',{brightness:100,contrast:110,saturate:110,grayscale:0,sepia:0,hue:15,blur:0}],['Vintage',{brightness:95,contrast:90,saturate:70,grayscale:0,sepia:55,hue:0,blur:0}]];
 $('filterPreset').onclick=()=>{if(!sel)return;snapshot();const[name,f]=PRESETS[presetI++%PRESETS.length];sel.filters={...f};$('filterPreset').textContent='Preset: '+PRESETS[presetI%PRESETS.length][0];status('Filter preset applied: '+name);draw()};
@@ -173,7 +199,7 @@ async function chromaRemove(e){ // fallback: make corner colour transparent
  const corners=[[0,0],[c.width-1,0],[0,c.height-1],[c.width-1,c.height-1]].map(([cx,cy])=>{const i=(cy*c.width+cx)*4;return[p[i],p[i+1],p[i+2]]});
  const avg=[0,1,2].map(k=>corners.reduce((s,v)=>s+v[k],0)/4);
  for(let i=0;i<p.length;i+=4){const dist=Math.hypot(p[i]-avg[0],p[i+1]-avg[1],p[i+2]-avg[2]);
-  p[i+3]=dist<42?0:dist<95?Math.round(255*(dist-42)/53):255}
+  const f=dist<42?0:dist<95?(dist-42)/53:1;p[i+3]=Math.round(p[i+3]*f)} /* keep original transparency */
  x.putImageData(d,0,0);return c.toDataURL('image/png')}
 $('bgRemove').onclick=async()=>{const e=sel;
  if(!e||e.type!=='image'||!e.src){status('Select an uploaded image first, then tap Remove background.');return}
@@ -190,10 +216,14 @@ $('bgRemove').onclick=async()=>{const e=sel;
    status('⚠ AI model could not load (offline/CDN), so colour-key fallback removed the plain background. Works best on solid backgrounds.');draw();
   }catch(e2){status('Background removal failed for this image. Try a JPG/PNG photo.')}}
 };
-/* props */
-const prop=(id,fn)=>$(id).addEventListener('input',e=>{if(sel){fn(sel,e.target);draw()}});
+/* props: one undo snapshot per edit burst (armed on focus, taken on first input) */
+function armSnapshot(){if(editArmed){snapshot();editArmed=false}}
+['pText','pFont','pSize','pColor','pOpacity','pRotate','pSpacing','pLineH','pShadow','pOutline','pOutlineColor','pCurve','pRadius','pCropZoom','bgCustom']
+ .forEach(id=>{const n=$(id);if(n)n.addEventListener('focus',()=>editArmed=true)});
+FILTERS.forEach(([k])=>{const n=$('f_'+k);if(n)n.addEventListener('focus',()=>editArmed=true)});
+const prop=(id,fn)=>$(id).addEventListener('input',e=>{if(sel){armSnapshot();fn(sel,e.target);draw()}});
 prop('pText',(e,t)=>e.text=t.value);prop('pFont',(e,t)=>e.font=t.value);
-prop('pSize',(e,t)=>e.size=+t.value||20);prop('pColor',(e,t)=>e.color=t.value);
+prop('pSize',(e,t)=>{const v=+t.value;if(t.value!==''&&Number.isFinite(v))e.size=Math.min(500,Math.max(8,v))});prop('pColor',(e,t)=>e.color=t.value);
 prop('pOpacity',(e,t)=>e.opacity=t.value/100);prop('pRotate',(e,t)=>e.rot=+t.value);
 prop('pSpacing',(e,t)=>e.spacing=+t.value);prop('pLineH',(e,t)=>e.lineH=t.value/100);
 prop('pShadow',(e,t)=>e.shadow=+t.value);prop('pOutline',(e,t)=>e.outline=+t.value);
@@ -228,7 +258,9 @@ addEventListener('paste',e=>{const f=[...(e.clipboardData||{}).files||[]].find(f
  if(f){window._pastedImg=true;addImageFile(f)}});
 $('zoom').oninput=e=>{zoom=e.target.value/100;draw()};
 $('save').onclick=()=>{try{localStorage.setItem('karyon-canvas',JSON.stringify({W,H,bg,els:els.map(strip)}));status('Saved in this browser ✓')}catch(_){status('Save failed — design too large for browser storage (big photos). Export instead.')}};
-$('load').onclick=()=>{const s=localStorage.getItem('karyon-canvas');if(s)restore(s);else status('No saved design yet.')};
+$('load').onclick=()=>{const s=localStorage.getItem('karyon-canvas');if(!s){status('No saved design yet.');return}
+ try{restore(s,true);status('Loaded saved design ✓ (Undo brings back the previous one)')}
+ catch(_){status('Saved design is corrupt and could not be loaded — your current design is untouched.')}};
 $('shortcutsBtn').onclick=()=>$('keysDialog').showModal();
 /* magic resize */
 $('resizeFmt').innerHTML=FORMATS.map((f,i)=>`<option value="${i}">${f[0]} ${f[1]}×${f[2]}</option>`).join('');
@@ -267,16 +299,23 @@ function exportPDF(){const jpg=renderCanvas().toDataURL('image/jpeg',.92);
  push(tail);
  const blob=new Blob(parts,{type:'application/pdf'});download(URL.createObjectURL(blob),'karyon-canvas.pdf')}
 function exportSVG(){const x=esc;
- const body=els.map(e=>{const tr=`transform="translate(${e.x+e.w/2} ${e.y+e.h/2}) rotate(${e.rot}) translate(${-e.w/2} ${-e.h/2})" opacity="${e.opacity}"`;
-  if(e.type==='rect'||e.type==='badge')return`<g ${tr}><rect width="${e.w}" height="${e.h}" rx="${e.type==='badge'?e.h/2:14}" fill="${e.color}"/>${e.type==='badge'?`<text x="${e.w/2}" y="${e.h/2}" font-family="Inter,Arial" font-weight="800" font-size="${Math.min(40,e.h*.48)}" fill="${lum(e.color)>.6?'#000':'#fff'}" text-anchor="middle" dominant-baseline="middle">${x(e.text)}</text>`:''}</g>`;
-  if(e.type==='circle')return`<ellipse ${tr} cx="${e.w/2}" cy="${e.h/2}" rx="${e.w/2}" ry="${e.h/2}" fill="${e.color}"/>`;
-  if(e.type==='triangle')return`<polygon ${tr} points="${e.w/2},0 ${e.w},${e.h} 0,${e.h}" fill="${e.color}"/>`;
-  if(e.type==='star'){const pts=Array.from({length:10},(_,i)=>{const r=i%2?e.w*.22:e.w*.5,a=-Math.PI/2+i*Math.PI/5;return(e.w/2+Math.cos(a)*r)+','+(e.h/2+Math.sin(a)*r)}).join(' ');return`<polygon ${tr} points="${pts}" fill="${e.color}"/>`}
-  if(e.type==='line')return`<rect ${tr} y="${e.h/2-4}" width="${e.w}" height="8" fill="${e.color}"/>`;
-  if(e.type==='image'&&e.src)return`<image ${tr} href="${e.src}" width="${e.w}" height="${e.h}" preserveAspectRatio="none"/>`;
-  const lines=e.text.split('\n'),anchor=e.align==='center'?'middle':e.align==='right'?'end':'start',tx=e.align==='center'?e.w/2:e.align==='right'?e.w:0;
-  return`<text ${tr} x="${tx}" font-family="${x(e.font)},Arial" font-size="${e.size}" font-weight="${e.bold?800:400}" fill="${e.color}" text-anchor="${anchor}">${lines.map((l,i)=>`<tspan x="${tx}" dy="${i?e.size*(e.lineH||1.12):e.size}">${x(l)}</tspan>`).join('')}</text>`}).join('\n');
- const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${bg}"/>\n${body}\n</svg>`;
+ const body=els.map((e,i)=>{const tr=`transform="translate(${e.x+e.w/2} ${e.y+e.h/2}) rotate(${e.rot})${e.flip?' scale(-1 1)':''} translate(${-e.w/2} ${-e.h/2})" opacity="${e.opacity}"`;
+  if(e.type==='rect'||e.type==='badge'){const rx=Math.min(e.type==='badge'?e.h/2:Math.max(14,(e.radius||0)*e.w/100),e.w/2,e.h/2);
+   return`<g ${tr}><rect width="${e.w}" height="${e.h}" rx="${rx}" fill="${x(e.color)}"/>${e.type==='badge'?`<text x="${e.w/2}" y="${e.h/2}" font-family="Inter,Arial" font-weight="800" font-size="${Math.min(40,e.h*.48)}" fill="${lum(e.color)>.6?'#000':'#fff'}" text-anchor="middle" dominant-baseline="middle">${x(e.text)}</text>`:''}</g>`}
+  if(e.type==='circle')return`<ellipse ${tr} cx="${e.w/2}" cy="${e.h/2}" rx="${e.w/2}" ry="${e.h/2}" fill="${x(e.color)}"/>`;
+  if(e.type==='triangle')return`<polygon ${tr} points="${e.w/2},0 ${e.w},${e.h} 0,${e.h}" fill="${x(e.color)}"/>`;
+  if(e.type==='star'){const pts=Array.from({length:10},(_,j)=>{const r=j%2?e.w*.22:e.w*.5,a=-Math.PI/2+j*Math.PI/5;return(e.w/2+Math.cos(a)*r)+','+(e.h/2+Math.sin(a)*r)}).join(' ');return`<polygon ${tr} points="${pts}" fill="${x(e.color)}"/>`}
+  if(e.type==='line')return`<rect ${tr} y="${e.h/2-4}" width="${e.w}" height="8" fill="${x(e.color)}"/>`;
+  if(e.type==='image'&&e.src){let href=e.src; /* relative asset paths die once the SVG is downloaded: make absolute */
+   if(!/^(data:|https?:|blob:)/.test(href)){try{href=new URL(href,location.href).href}catch(_){}}
+   const z=e.cropZoom||1,rx=(e.radius||0)/100*Math.min(e.w,e.h);
+   return`<g ${tr}><clipPath id="clip${i}"><rect width="${e.w}" height="${e.h}" rx="${rx}"/></clipPath>`+
+    `<image href="${x(href)}" x="${-(e.w*z-e.w)/2}" y="${-(e.h*z-e.h)/2}" width="${e.w*z}" height="${e.h*z}" preserveAspectRatio="none" clip-path="url(#clip${i})" style="filter:${x(filterStr(e))}"/></g>`}
+  ctx.font=(e.bold?'800 ':'400 ')+e.size+'px "'+e.font+'", Arial, sans-serif';
+  const lines=wrap(ctx,e.text,e.w),anchor=e.align==='center'?'middle':e.align==='right'?'end':'start',tx=e.align==='center'?e.w/2:e.align==='right'?e.w:0;
+  const stroke=e.outline?` stroke="${x(e.outlineColor||'#000')}" stroke-width="${e.outline}" paint-order="stroke"`:'';
+  return`<text ${tr} x="${tx}" font-family="${x(e.font)},Arial" font-size="${e.size}" font-weight="${e.bold?800:400}" letter-spacing="${e.spacing||0}" fill="${x(e.color)}"${stroke} text-anchor="${anchor}">${lines.map((l,j)=>`<tspan x="${tx}" dy="${j?e.size*(e.lineH||1.12):e.size}">${x(l)}</tspan>`).join('')}</text>`}).join('\n');
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${x(bg)}"/>\n${body}\n</svg>`;
  download(URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})),'karyon-canvas.svg')}
 $('export').onclick=()=>{const fmt=$('exportFmt').value;
  if(fmt==='pdf')return exportPDF();if(fmt==='svg')return exportSVG();
