@@ -42,11 +42,19 @@ function renderImages(){$("pdfImagesList").innerHTML=state.images.map((f,i)=>
  ||'<p class="muted small">No images yet.</p>';
  panel.querySelectorAll("[data-irm]").forEach(b=>b.onclick=()=>{state.images.splice(+b.dataset.irm,1);renderImages()})}
 async function handle(kind,files){if(!files.length)return;status("Reading file(s)…");
- try{if(kind==="merge"){for(const f of files)state.merge.push(await readPdf(f));renderMerge()}
-  else if(kind==="images"){state.images.push(...files);renderImages()}
-  else{const it=await readPdf(files[0]);state[kind]=it;
-   $(kind==="split"?"pdfSplitInfo":"pdfRotateInfo").innerHTML=row(it)}
-  status("Loaded ✓")}catch(e){status("Could not read that file — is it a valid, unencrypted PDF? ("+e.message+")")}}
+ let okCount=0,failCount=0;
+ if(kind==="merge"||kind==="images"){
+  for(const f of files){ /* per-file: one bad file must not hide/desync the good ones */
+   try{if(kind==="merge")state.merge.push(await readPdf(f));
+    else{if(f.type!=="image/png"&&f.type!=="image/jpeg")throw new Error("only JPG/PNG images");state.images.push(f)}
+    okCount++}catch(e){failCount++}}
+  if(kind==="merge")renderMerge();else renderImages();
+ }else{
+  try{const it=await readPdf(files[0]);state[kind]=it;
+   $(kind==="split"?"pdfSplitInfo":"pdfRotateInfo").innerHTML=row(it);okCount=1}catch(e){failCount=1}}
+ status(failCount?(okCount?("Loaded "+okCount+" file(s); "+failCount+" could not be read — valid, unencrypted PDF / JPG / PNG only.")
+                          :"Could not read that file — is it a valid, unencrypted PDF?")
+                 :"Loaded ✓")}
 [["pdfMergeInput","merge"],["pdfSplitInput","split"],["pdfRotateInput","rotate"],["pdfImagesInput","images"]].forEach(([id,kind])=>{
  const input=$(id),zone=input.closest("label");
  input.onchange=()=>{handle(kind,[...input.files]);input.value=""};
@@ -65,35 +73,37 @@ $("pdfClose").onclick=()=>{panel.hidden=true;window.scrollTo({top:0,behavior:"sm
 /* Actions */
 $("pdfDoMerge").onclick=e=>busy(e.target,async()=>{if(state.merge.length<2)throw new Error("Add at least 2 PDFs to merge");
  const out=await PDFLib.PDFDocument.create();let total=0;
- for(const it of state.merge){const src=await PDFLib.PDFDocument.load(it.bytes);
+ for(const it of state.merge){const src=await PDFLib.PDFDocument.load(it.bytes,{ignoreEncryption:true});
   (await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p));total+=src.getPageCount()}
  downloadBytes(await out.save(),"karyon-merged.pdf");
  status("Merged "+state.merge.length+" files into "+total+" pages ✓")});
 $("pdfDoExtract").onclick=e=>busy(e.target,async()=>{const it=state.split;if(!it)throw new Error("Choose a PDF first");
  const idx=parseRange($("pdfSplitRange").value,it.pages);
- const src=await PDFLib.PDFDocument.load(it.bytes),out=await PDFLib.PDFDocument.create();
+ const src=await PDFLib.PDFDocument.load(it.bytes,{ignoreEncryption:true}),out=await PDFLib.PDFDocument.create();
  (await out.copyPages(src,idx)).forEach(p=>out.addPage(p));
  downloadBytes(await out.save(),"karyon-extracted.pdf");
  status("Extracted "+idx.length+" page(s): "+idx.map(i=>i+1).join(", ")+" ✓")});
 $("pdfDoSplitAll").onclick=e=>busy(e.target,async()=>{const it=state.split;if(!it)throw new Error("Choose a PDF first");
- const src=await PDFLib.PDFDocument.load(it.bytes),zip=new JSZip(),base=it.file.name.replace(/\.pdf$/i,"");
+ const src=await PDFLib.PDFDocument.load(it.bytes,{ignoreEncryption:true}),zip=new JSZip(),base=it.file.name.replace(/\.pdf$/i,"");
  for(let i=0;i<it.pages;i++){const out=await PDFLib.PDFDocument.create();
   const[p]=await out.copyPages(src,[i]);out.addPage(p);
   zip.file(base+"-page-"+String(i+1).padStart(3,"0")+".pdf",await out.save())}
  downloadBytes(await zip.generateAsync({type:"uint8array"}),base+"-split.zip","application/zip");
  status("Split into "+it.pages+" single-page PDFs (ZIP) ✓")});
 $("pdfDoRotate").onclick=e=>busy(e.target,async()=>{const it=state.rotate;if(!it)throw new Error("Choose a PDF first");
- const doc=await PDFLib.PDFDocument.load(it.bytes),
+ const doc=await PDFLib.PDFDocument.load(it.bytes,{ignoreEncryption:true}),
   idx=parseRange($("pdfRotateRange").value,it.pages),deg=+$("pdfRotateDeg").value;
  idx.forEach(i=>{const p=doc.getPage(i);p.setRotation(PDFLib.degrees((p.getRotation().angle+deg)%360))});
  downloadBytes(await doc.save(),"karyon-rotated.pdf");
  status("Rotated "+idx.length+" page(s) by "+deg+"° ✓")});
 $("pdfDoImages").onclick=e=>busy(e.target,async()=>{if(!state.images.length)throw new Error("Add at least one JPG/PNG");
- const doc=await PDFLib.PDFDocument.create(),margin=Math.max(0,+$("pdfImgMargin").value||0),mode=$("pdfImgPage").value;
+ const doc=await PDFLib.PDFDocument.create(),mode=$("pdfImgPage").value;
+ let margin=Math.min(200,Math.max(0,+$("pdfImgMargin").value||0));
  for(const f of state.images){const bytes=new Uint8Array(await f.arrayBuffer());
   const img=f.type==="image/png"?await doc.embedPng(bytes):await doc.embedJpg(bytes);
   let pw,ph;if(mode==="fit"){pw=img.width+margin*2;ph=img.height+margin*2}
-  else[pw,ph]=mode==="letter"?[612,792]:[595.28,841.89];
+  else{[pw,ph]=mode==="letter"?[612,792]:[595.28,841.89];
+   margin=Math.min(margin,(pw-10)/2,(ph-10)/2)} /* oversized margin must not invert the image */
   const scale=Math.min((pw-margin*2)/img.width,(ph-margin*2)/img.height,1),w=img.width*scale,h=img.height*scale;
   doc.addPage([pw,ph]).drawImage(img,{x:(pw-w)/2,y:(ph-h)/2,width:w,height:h})}
  downloadBytes(await doc.save(),"karyon-images.pdf");
